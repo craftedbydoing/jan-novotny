@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="cs"><head><meta charset="utf-8"><title>Super Analytic Bros.</title>
-<meta name="claude:search" content="Pixel-art platform game in the style of classic side-scrolling jump-and-run games, themed on mathematical analysis. One or two players run, jump, stomp enemies shaped like limits, derivatives, integrals and constants, and throw chalk across four levels: tangent lines, Riemann sums, fractals and a castle boss. Supports keyboard co-op and gamepads.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="claude:search" content="Pixel-art platform game in the style of classic side-scrolling jump-and-run games, themed on mathematical analysis. One or two players run, jump, stomp enemies shaped like limits, derivatives, integrals and constants, and throw chalk across four levels: tangent lines, Riemann sums, fractals and a castle boss. Supports keyboard co-op, gamepads and on-screen touch controls.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>html,body{margin:0;height:100%;background:#0b0710;overflow:hidden}#wrap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}canvas{position:absolute;left:0;top:0}#game{image-rendering:pixelated;image-rendering:crisp-edges}</style>
 </head><body><div id="wrap"><canvas id="game" width="640" height="360"></canvas><canvas id="ui"></canvas></div>
 <script>
@@ -202,6 +202,7 @@ function getInput(pi) {
   const o = { l: any(s.l), r: any(s.r), jump: any(s.j), run: any(s.run), d: any(s.d) };
   const pads = G.nPlayers === 1 ? [0, 1, 2, 3] : [pi];
   for (const k of pads) { const p = padState(k); if (p) { o.l = o.l || p.l; o.r = o.r || p.r; o.jump = o.jump || p.j; o.run = o.run || p.run; o.d = o.d || p.d; } }
+  if (typeof TOUCH !== 'undefined') { const T = TOUCH[pi]; o.l = o.l || T.l; o.r = o.r || T.r; o.jump = o.jump || T.jump; o.run = o.run || T.run; }
   const pr = prevIn[pi]; o.jumpP = o.jump && !pr.jump; o.runP = o.run && !pr.run; prevIn[pi] = o; return o;
 }
 function pollPadMenu() { // gamepad edge presses mapped to virtual keys
@@ -1598,7 +1599,7 @@ function onPress(code, pad) {
 
 // ================= STEP =================
 function step() {
-  G.frame++; G.stateT++; pollPadMenu(); musicTick();
+  G.frame++; G.stateT++; pollPadMenu(); musicTick(); if (typeof touchTick === 'function') touchTick();
   if (XMAS.snow) { updateSnow(); updateComets(G.state === 'title' || (G.state === 'play' && G.lvl && G.lvl.theme.bg !== 'castle')); }
   if (G.state === 'title') { if (AC.ctx && !MS.cur) playMusic('title'); return; }
   if (G.state === 'intro') { if (G.stateT > 150) startLevel(); return; }
@@ -1716,7 +1717,7 @@ function render() {
   if (G.state === 'gameover') return drawGameOver();
   if (G.state === 'victory') return drawVictory();
   drawWorld(); drawHUD();
-  if (G.paused) { uctx.fillStyle = 'rgba(0,0,0,0.55)'; uctx.fillRect(0, 0, W, H); utext('PAUZA', W / 2, 140, 30, '#fff', 'center'); utext('P = pokračovat · Q = zpět do menu · M = zvuk', W / 2, 185, 12, '#ddd', 'center'); }
+  if (G.paused) { uctx.fillStyle = 'rgba(0,0,0,0.55)'; uctx.fillRect(0, 0, W, H); utext('PAUZA', W / 2, 140, 30, '#fff', 'center'); utext('P = pokračovat · Q = zpět do menu · M = zvuk', W / 2, 185, 12, '#ddd', 'center'); if (TC.on) { utext('klepni kamkoli = pokračovat', W / 2, 165, 11, '#fff', 'center'); uctx.fillStyle = 'rgba(255,255,255,0.15)'; rr(uctx, W / 2 - 70, 204, 140, 30, 8); uctx.fill(); utext('⟵ MENU', W / 2, 210, 15, '#ffe27a', 'center'); } }
   if (G.end && G.end.type === 'boss' && G.end.t > 30) { const a = Math.min(1, (G.end.t - 30) / 40); uctx.globalAlpha = a; utext('Q.E.D.', W / 2, 110, 56, '#ffe27a', 'center', true, '#3a1a00'); utext('∞ diverguje mimo obrazovku!', W / 2, 180, 15, '#fff', 'center'); uctx.globalAlpha = 1; }
   if (G.end && G.end.type === 'flag' && G.end.phase >= 1) { const d = G.lvl.d; const pts = Math.min(d.examMax, Math.round(d.examMax * (0.5 + Math.min(0.5, (G.lvlCoins || 0) / 30)))); utext(d.exam, W / 2, 96, 22, '#ffe27a', 'center', true, '#3a1a00'); utext('SPLNĚNO  ✓   ' + pts + ' / ' + d.examMax + ' b.', W / 2, 126, 16, '#9affb0', 'center'); }
   if (G.end && G.end.phase === 3) { uctx.fillStyle = `rgba(0,0,0,${Math.min(1, G.end.t / 60)})`; uctx.fillRect(0, 0, W, H); }
@@ -2011,12 +2012,13 @@ function drawTitle() {
   opts.forEach((o, k) => { const y = 130 + k * 34, sel = G.sel === k; if (sel) { uctx.fillStyle = 'rgba(0,0,0,0.45)'; rr(uctx, W / 2 - 120, y - 6, 240, 28, 8); uctx.fill(); } utext((sel ? '▶ ' : '') + o, W / 2, y, 16, sel ? '#ffe27a' : '#fff', 'center'); });
   if (G.sel === 0) utext('◀ ▶  volba postavy: ' + (G.charSel ? NAMES.n : NAMES.l), W / 2, 200, 11, '#dff', 'center');
   else utext('P1 = dr. Ludva, P2 = mgr. Honzis', W / 2, 200, 11, '#dff', 'center');
-  if ((G.frame >> 5) & 1) utext('Stiskni ENTER / mezerník / A na gamepadu', W / 2, 222, 12, '#fff', 'center');
+  if ((G.frame >> 5) & 1) utext(TC.on ? 'Klepni na volbu (portrét = výběr postavy)' : 'Stiskni ENTER / mezerník / A na gamepadu', W / 2, 222, 12, '#fff', 'center');
   uctx.fillStyle = 'rgba(0,0,0,0.55)'; uctx.fillRect(0, 308, W, 52);
+  if (TC.on) { utext('Dotykové ovládání: ◀ ▶ pohyb · A skok · B běh (podržet) a křída (klepnout)', W / 2, 315, 10.5, '#fff', 'center', false, null); utext('Ve 2 hráčích má každý své tlačítko v jednom rohu obrazovky · ❚❚ pauza · ♪ zvuk', W / 2, 333, 10.5, '#ffe9a0', 'center', false, null); } else {
   utext('1 hráč: šipky / WASD · skok ↑ W mezerník · běh + křída Shift F X · P pauza · M zvuk · O celá obrazovka', W / 2, 313, 9.5, '#fff', 'center', false, null);
   utext('2 hráči: P1  A D pohyb · W skok · F běh/křída      P2  ← → pohyb · ↑ skok · L / Enter běh/křída', W / 2, 328, 9.5, '#ffe9a0', 'center', false, null);
-  utext('Gamepady podporovány (pad 1 = P1, pad 2 = P2) · Hrají-li dva, kamera čeká na oba!', W / 2, 343, 9.5, '#bfe6ff', 'center', false, null);
-  if (!AC.ctx) utext('🔊 Zvuk se zapne po prvním stisku klávesy', W / 2, 104, 10, '#fff', 'center');
+  utext('Gamepady podporovány (pad 1 = P1, pad 2 = P2) · Hrají-li dva, kamera čeká na oba!', W / 2, 343, 9.5, '#bfe6ff', 'center', false, null); }
+  if (!AC.ctx) utext('🔊 Zvuk se zapne po prvním stisku klávesy nebo klepnutí', W / 2, 104, 10, '#fff', 'center');
 }
 let TITLEDIRT;
 const JOKES = ['„Topolog je člověk, který nerozezná hrnek od koblihy.“', 'Co je žluté, normované a úplné? Banánachův prostor.', 'Nezáporná funkce? Tonelli, prohazuj.', '„Když nevíš, co dělat, použij Höldera. Když to nepomůže, použij ho ještě jednou.“', 'Fatou je jako rozumný účetní: na konci smíte mít méně, nikdy víc.', 'U prvního druhu je v integrálu |φ′|, u druhého φ′.'];
@@ -2037,7 +2039,7 @@ function drawGameOver() {
   utext('Nevadí — opravný termín je za týden.', W / 2, 140, 15, '#fff', 'center', false, null);
   utext(JOKES[G.jokeI % JOKES.length], W / 2, 245, 11, '#bfe6ff', 'center', false, null);
   G.players.forEach((p, k) => utext(NAMES[p.who] + ': ' + p.score, W / 2, 190 + k * 22, 14, '#ffe27a', 'center'));
-  if (G.stateT > 60) utext('ENTER → zpět do menu', W / 2, 280, 13, '#aaa', 'center');
+  if (G.stateT > 60) utext(TC.on ? 'klepni → zpět do menu' : 'ENTER → zpět do menu', W / 2, 280, 13, '#aaa', 'center');
 }
 function drawVictory() {
   const th = THEMES.sunset; drawBackground(th, G.frame * 0.5, null);
@@ -2049,7 +2051,7 @@ function drawVictory() {
   utext('Veselé Vánoce a úspěšné zkouškové! 🎄', W / 2, 270, 13, '#ff8a8a', 'center');
   const tot = G.players.reduce((s, p) => s + p.score, 0);
   utext('Celkem bodů: ' + tot + '   ·   známka: ' + (tot > 60000 ? 'A' : tot > 40000 ? 'B' : tot > 25000 ? 'C' : tot > 15000 ? 'D' : 'E'), W / 2, 290, 14, '#ffe9a0', 'center');
-  if (G.stateT > 60) utext('ENTER → zpět do menu', W / 2, 322, 12, '#ddd', 'center');
+  if (G.stateT > 60) utext(TC.on ? 'klepni → zpět do menu' : 'ENTER → zpět do menu', W / 2, 322, 12, '#ddd', 'center');
 }
 
 // ================= BOOT =================
@@ -2076,5 +2078,92 @@ async function boot() {
 }
 Object.assign(window.SAB, { startGame, startLevel, step, render, LEVELS });
 boot();
+
+// ================= DOTYKOVÉ OVLÁDÁNÍ =================
+const TOUCH = [{ l: false, r: false, jump: false, run: false }, { l: false, r: false, jump: false, run: false }];
+const TC = { on: false, built: false, mode: 0, root: null };
+function touchCSS() {
+  const st = document.createElement('style');
+  st.textContent = `
+  html,body{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  #touch{position:fixed;inset:0;pointer-events:none;z-index:5;font-family:${UIF}}
+  #touch .b{position:absolute;pointer-events:auto;display:flex;align-items:center;justify-content:center;border-radius:50%;
+    background:rgba(20,20,30,.38);border:2px solid rgba(255,255,255,.55);color:#fff;font-weight:900;text-shadow:0 1px 2px #000;
+    box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:none}
+  #touch .b.on{background:rgba(255,255,255,.42)}
+  #touch .pad{border-radius:16px}
+  #touch .sm{border-radius:10px;width:44px;height:36px;font-size:15px}
+  #rot{position:fixed;inset:0;display:none;z-index:9;background:#0b0710;color:#fff;font:800 22px ${UIF};align-items:center;justify-content:center;text-align:center;padding:20px}
+  @media (orientation:portrait){ body.touch #rot{display:flex} }`;
+  document.head.appendChild(st);
+  const r = document.createElement('div'); r.id = 'rot'; r.innerHTML = 'Otoč zařízení na šířku ↻<br><span style="font-size:14px;font-weight:400;opacity:.8">Super Analytic Bros. se hraje naležato.</span>'; document.body.appendChild(r);
+}
+function tbtn(label, css, onDown, onUp, cls = '') {
+  const b = document.createElement('div'); b.className = 'b ' + cls; b.innerHTML = label; Object.assign(b.style, css); TC.root.appendChild(b);
+  const down = e => { e.preventDefault(); audioInit(); try { b.setPointerCapture(e.pointerId); } catch (_) { } b.classList.add('on'); onDown(e, b); };
+  const up = e => { e.preventDefault(); b.classList.remove('on'); onUp && onUp(e, b); };
+  b.addEventListener('pointerdown', down); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
+  return b;
+}
+function padBtn(T, css, col) { // one wide d-pad: left half = ←, right half = →
+  const set = (e, b) => { const r = b.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width; T.l = x < 0.5; T.r = x >= 0.5; b.dataset.dir = T.l ? 'l' : 'r'; b.firstChild.style.opacity = T.l ? 1 : .45; b.lastChild.style.opacity = T.r ? 1 : .45; };
+  const b = tbtn('<span style="flex:1;text-align:center">◀</span><span style="flex:1;text-align:center">▶</span>', Object.assign({ borderColor: col }, css), set, (e, b) => { T.l = T.r = false; b.firstChild.style.opacity = b.lastChild.style.opacity = 1; }, 'pad');
+  b.addEventListener('pointermove', e => { if (b.classList.contains('on')) set(e, b); });
+  return b;
+}
+function buildTouch() {
+  if (TC.root) TC.root.remove();
+  TC.root = document.createElement('div'); TC.root.id = 'touch'; document.body.appendChild(TC.root);
+  TC.mode = G.nPlayers; const two = G.nPlayers === 2;
+  const S = two ? 'min(15vmin,74px)' : 'min(21vmin,96px)', P = two ? 'min(34vmin,170px)' : 'min(46vmin,230px)', pad = 'max(10px,env(safe-area-inset-left))', padR = 'max(10px,env(safe-area-inset-right))', bot = 'max(10px,env(safe-area-inset-bottom))';
+  const fs = two ? 'min(5vmin,22px)' : 'min(7vmin,30px)';
+  const cluster = (T, side, col, name) => {
+    const H = `calc(${S} * 0.95)`;
+    if (!two) {
+      padBtn(T, { left: pad, bottom: bot, width: P, height: H, fontSize: fs }, col);
+      tbtn('B<small style="font-size:45%;display:block;margin-top:-4px">běh/křída</small>', { right: `calc(${padR} + ${S} * 1.15)`, bottom: bot, width: S, height: S, fontSize: fs, flexDirection: 'column', borderColor: col }, () => T.run = true, () => T.run = false);
+      tbtn('A<small style="font-size:45%;display:block;margin-top:-4px">skok</small>', { right: padR, bottom: `calc(${bot} + ${S} * 0.55)`, width: S, height: S, fontSize: fs, flexDirection: 'column', borderColor: col }, () => T.jump = true, () => T.jump = false);
+    } else {
+      const sx = side === 'L' ? { left: pad } : { right: padR };
+      padBtn(T, Object.assign({ bottom: bot, width: P, height: H, fontSize: fs }, sx), col);
+      const off = (k) => side === 'L' ? { left: `calc(${pad} + ${S} * ${k})` } : { right: `calc(${padR} + ${S} * ${k})` };
+      tbtn('B', Object.assign({ bottom: `calc(${bot} + ${S} * 1.1)`, width: S, height: S, fontSize: fs, borderColor: col }, off(side === 'L' ? 0 : 1.15)), () => T.run = true, () => T.run = false);
+      tbtn('A', Object.assign({ bottom: `calc(${bot} + ${S} * 1.1)`, width: S, height: S, fontSize: fs, borderColor: col }, off(side === 'L' ? 1.15 : 0)), () => T.jump = true, () => T.jump = false);
+      const tag = document.createElement('div'); tag.textContent = name; Object.assign(tag.style, { position: 'absolute', bottom: `calc(${bot} + ${S} * 2.25)`, color: col, font: `800 ${fs} ${UIF}`, textShadow: '0 1px 2px #000' }, side === 'L' ? { left: pad } : { right: padR }); TC.root.appendChild(tag);
+    }
+  };
+  if (two) { cluster(TOUCH[0], 'L', '#ffb04a', 'P1'); cluster(TOUCH[1], 'R', '#7ad0ff', 'P2'); }
+  else cluster(TOUCH[0], 'L', 'rgba(255,255,255,.6)', '');
+  tbtn('❚❚', { left: pad, top: '30%' }, () => { if (G.state === 'play') onPress('KeyP'); }, null, 'sm');
+  tbtn('♪', { left: pad, top: 'calc(30% + 44px)' }, () => onPress('KeyM'), null, 'sm');
+  TC.root.style.display = (G.state === 'play') ? '' : 'none';
+}
+function enableTouch() {
+  if (TC.on) return; TC.on = true; document.body.classList.add('touch'); touchCSS(); buildTouch();
+}
+function touchTick() {
+  if (!TC.on) return;
+  if (TC.mode !== G.nPlayers) buildTouch();
+  const show = G.state === 'play' && !G.paused;
+  TC.root.style.display = show ? '' : 'none';
+  if (!show) for (const T of TOUCH) T.l = T.r = T.jump = T.run = false;
+}
+// taps on the game screen itself (menus, pause, game over)
+function screenTap(e) {
+  if (e.pointerType === 'touch') enableTouch();
+  audioInit();
+  const r = ui.getBoundingClientRect(), x = (e.clientX - r.left) / SCALE, y = (e.clientY - r.top) / SCALE;
+  if (G.state === 'title') {
+    if (x > 40 && x < 172 && y > 110 && y < 262) { G.sel = 0; G.charSel = 0; SFX.tick(); return; }
+    if (x > 468 && x < 600 && y > 110 && y < 262) { G.sel = 0; G.charSel = 1; SFX.tick(); return; }
+    for (let k = 0; k < 2; k++) if (Math.abs(x - W / 2) < 125 && y > 124 + k * 34 && y < 154 + k * 34) { G.sel = k; onPress('Enter'); return; }
+  } else if (G.state === 'play' && G.paused) {
+    if (y > 200 && y < 240 && Math.abs(x - W / 2) < 80) { onPress('KeyQ'); return; }
+    onPress('KeyP');
+  } else if ((G.state === 'gameover' || G.state === 'victory')) onPress('Enter');
+}
+ui.addEventListener('pointerdown', screenTap);
+addEventListener('touchstart', () => enableTouch(), { once: true, passive: true });
+if (window.matchMedia && matchMedia('(pointer: coarse)').matches) addEventListener('DOMContentLoaded', enableTouch);
 
 </script></body></html>
